@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type PlanDay, type Settings, type Wellness } from '../db'
+import { db, setSettings, type PlanDay, type Settings, type Wellness } from '../db'
 import { Sheet, TopBar, useDialogos, useNav } from '../ui'
-import { agruparPorDia, plural, duracionSesion, fmtDur, fmtFecha, fmtFechaLarga, hacerCopia, hoyISO, lunesDe, sumarDias } from '../lib'
+import { agruparPorDia, plural, duracionSesion, fmtDur, fmtFecha, fmtFechaLarga, hacerCopia, hoyISO, isoDe, lunesDe, sumarDias } from '../lib'
 import { iniciarSesion, sesionEnCurso } from '../actions'
 
 const cuenta = (d: PlanDay) => ({
@@ -41,13 +41,13 @@ export function ElegirDia(props: { titulo: string; sugeridoId?: number; onElegir
   )
 }
 
-// El recordatorio de copia se puede posponer hasta la próxima vez que se abra la app.
-let copiaPospuesta = false
+// Recordatorio de copia: cada 3 meses desde la última copia (o desde la primera sesión, si nunca hizo una), y solo si
+// hay sesiones que todavía no están en una copia. Posponerlo lo corre otros 3 meses.
+const TRES_MESES = 90 * 86400000
 
 export function TodayScreen({ settings }: { settings: Settings }) {
   const nav = useNav()
   const { avisar } = useDialogos()
-  const [sinRecordatorio, setSinRecordatorio] = useState(copiaPospuesta)
   const sesiones = useLiveQuery(() => db.sessions.toArray(), [])
   const actividades = useLiveQuery(() => db.activities.toArray(), [])
   const planes = useLiveQuery(() => db.plans.toArray(), [])
@@ -68,7 +68,9 @@ export function TodayScreen({ settings }: { settings: Settings }) {
   const diasActivo = (dias ?? []).filter((d) => d.plan_id === activo?.id).sort((a, b) => a.orden - b.orden)
   const sugerido = diasActivo.length ? diasActivo[(activo?.cursor ?? 0) % diasActivo.length] : null
   const hechoHoy = porDia.get(hoy)
-  const sinCopia = (sesiones ?? []).filter((s) => s.origen === 'app' && s.estado === 'completada' && s.id! > (settings.copia_hasta ?? 0)).length
+  const sinCopia = (sesiones ?? []).filter((s) => s.origen === 'app' && s.estado === 'completada' && s.id! > (settings.copia_hasta ?? 0))
+  const desdeCopia = Math.max(settings.ultima_copia ?? Math.min(...sinCopia.map((s) => s.inicio)), settings.copia_aviso ?? 0)
+  const recordarCopia = sinCopia.length > 0 && Date.now() - desdeCopia >= TRES_MESES
   const copiar = async () => {
     const r = await hacerCopia()
     avisar(r === 'ok' ? 'Copia generada. Guardala en Drive o donde la tengas a salvo.' : r === 'cancelado' ? 'Exportación cancelada.' : 'No se pudo generar el archivo acá.')
@@ -79,12 +81,13 @@ export function TodayScreen({ settings }: { settings: Settings }) {
       <TopBar titulo="Hoy" sub={fmtFechaLarga(hoy)}
         der={<button className="icon-btn" onClick={() => nav.ir({ v: 'ajustes' })} aria-label="Ajustes">⚙</button>} />
       <div className="main">
-        {sinCopia >= 4 && !sinRecordatorio && (
+        {recordarCopia && (
           <div className="banner">
-            <b>Hace {sinCopia} sesiones que no hacés una copia de seguridad.</b> Todo está guardado solo en este dispositivo.
+            <b>{settings.ultima_copia ? `Tu última copia de seguridad es del ${fmtFecha(isoDe(new Date(settings.ultima_copia)))}.` : 'Todavía no hiciste una copia de seguridad.'}</b>
+            {' '}{plural(sinCopia.length, 'sesión está guardada', 'sesiones están guardadas')} solo en este dispositivo.
             <div className="row" style={{ marginTop: 8 }}>
               <button className="btn sm primary grow" onClick={() => void copiar()}>Hacer copia ahora</button>
-              <button className="btn sm grow" onClick={() => { copiaPospuesta = true; setSinRecordatorio(true) }}>Más tarde</button>
+              <button className="btn sm grow" onClick={() => void setSettings({ copia_aviso: Date.now() })}>Recordámelo en 3 meses</button>
             </div>
           </div>
         )}

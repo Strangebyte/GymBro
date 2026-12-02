@@ -2,6 +2,15 @@
 
 Registro de qué se decidió y por qué. Lo más nuevo, arriba.
 
+## 02-12-2026 — Recordatorio de copia, importar y pedido para la IA
+
+| Decisión | Razón |
+|---|---|
+| El recordatorio de copia aparece cada 3 meses (antes: cada 4 sesiones sin copia) y "Recordámelo en 3 meses" lo corre otros 3 | Pedido del dueño: alcanza con eso. Si nunca hizo una copia, cuenta desde su primera sesión |
+| Solo aparece si hay sesiones que todavía no están en una copia | Si en 3 meses no entrenó, no hay nada nuevo que guardar |
+| Al importar, "Crear nuevo" confirma el ejercicio y pliega el nombre y el músculo en una línea que se puede reabrir | Pedido del dueño: como ya venía elegido, tocarlo no hacía nada visible. Confirmarlo no es obligatorio para importar |
+| El pedido para que una IA arme un plan ya no le pide usar los ejercicios de la app "siempre que pueda" | Pedido del dueño: que elija los que crea mejores; la lista va igual, para que use el mismo nombre cuando coincidan, y los que falten se crean al importar |
+
 ## 27-11-2026 — Tabla de series, tilde y pantalla encendida
 
 | Decisión | Razón |

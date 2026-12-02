@@ -302,7 +302,7 @@ Pasalo tal cual está: los mismos días, en el mismo orden, con los mismos ejerc
 
 Respondé`
   const ejercicios = modo === 'crear'
-    ? `Ejercicios: siempre que puedas usá estos, que son los que ya tiene mi app. En "ejercicio" va solo el texto que está entre comillas, tal cual; lo que sigue entre paréntesis es una aclaración para vos. Si necesitás uno que no está en la lista, ponele un nombre claro en español: la app me va a preguntar si lo creo.`
+    ? `Ejercicios: elegí los que te parezcan mejores para mí, estén o no en la lista de abajo. La lista son los que ya tiene mi app y está solo para que uses el mismo nombre: si elegís uno que está, en "ejercicio" va solo el texto que está entre comillas, tal cual (lo que sigue entre paréntesis es una aclaración para vos). Si elegís uno que no está, ponele un nombre claro en español: la app me va a preguntar si lo creo.`
     : `Ejercicios: estos son los que ya tiene mi app. Si un ejercicio de mi plan es el mismo que uno de esta lista, aunque esté escrito distinto o en otro idioma, usá el nombre de la lista: en "ejercicio" va solo el texto que está entre comillas, tal cual; lo que sigue entre paréntesis es una aclaración para vos. Si no está en la lista, dejá el nombre como figura en mi plan: la app me va a preguntar si lo creo.`
   return `${intro} con UN SOLO bloque de código JSON, completo, con exactamente este formato ("${PLAN_FORMAT}"):
 

@@ -20,7 +20,7 @@ npm run seed         # regenera src/seed.json, src/seed-historial.json y data/*.
 npm run test:e2e     # requiere dist/ y: pip install playwright && playwright install chromium
 ```
 
-Antes de dar algo por terminado: `npm run build && npm run test:e2e`. Las 177 verificaciones tienen que pasar
+Antes de dar algo por terminado: `npm run build && npm run test:e2e`. Las 182 verificaciones tienen que pasar
 y no puede haber errores de consola. Si cambiás un flujo, actualizá `tests/e2e.py` en el mismo cambio.
 
 ## Cómo trabajar
@@ -142,11 +142,14 @@ docs/          Decisiones, formato de plan, deploy, fuentes, histórico
   `--radius: 22px`. Mantenerlo en lo nuevo.
 - Video/imagen: se cargan desde la ficha del ejercicio (tocando el recuadro vacío) o al crear o editarlo. En la
   sesión solo se ven (botón ▶).
-- Recordatorio de copia en Hoy cuando hay 4 o más sesiones propias posteriores a la última copia
-  (`settings.copia_hasta`). "Más tarde" lo oculta hasta volver a abrir la app.
+- Recordatorio de copia en Hoy cada 3 meses: desde la última copia (`settings.ultima_copia`; si nunca hizo una, desde
+  su primera sesión), y solo si hay sesiones propias que no están en una copia (`settings.copia_hasta`).
+  "Recordámelo en 3 meses" lo corre otros 3 meses (`settings.copia_aviso`).
 - Importar plan: primero se elige "Ya tengo un plan" o "Quiero que una IA me arme un plan". En las dos se puede
   subir el archivo .json o copiar un pedido para la IA y pegar la respuesta; cambia el pedido (`pedidoParaIA` en
-  plan.ts, modos `convertir` y `crear`: los dos llevan formato + reglas + catálogo de esa persona). Si cambia el
+  plan.ts, modos `convertir` y `crear`: los dos llevan formato + reglas + catálogo de esa persona). En `crear`, la IA
+  elige los ejercicios que quiera: la lista es solo para que use el mismo nombre (pedido del dueño). Al revisar los
+  ejercicios que no están, "Crear nuevo" confirma y pliega el nombre y el músculo en una línea que se puede reabrir. Si cambia el
   formato, actualizar ese texto, `EJEMPLO_PLAN` y `docs/formato-plan-gym.md` juntos.
 - Grupos, equipamiento y patrones se muestran con `etiqueta()` (lib.ts): con acento y mayúscula inicial. Las listas
   (`GRUPOS`, `EQUIPOS`, `PATRONES`) son las acordadas con el dueño el 16-11-2026: 15 grupos (un solo "Movilidad", un solo

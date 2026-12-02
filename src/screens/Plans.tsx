@@ -346,6 +346,9 @@ export function ImportScreen() {
   const [modo, setModo] = useState<'tengo' | 'crear' | null>(null)
   // Lo que se escribió en "Crear nuevo" para cada ejercicio, para no perderlo al pasar a "Vincular" y volver.
   const borradores = useRef(new Map<string, Resolucion>())
+  // Ejercicios nuevos confirmados con "Crear nuevo": su nombre y músculo se pliegan en una línea.
+  const [confirmados, setConfirmados] = useState<Set<string>>(new Set())
+  const confirmar = (clave: string, si: boolean) => setConfirmados((c) => { const n = new Set(c); if (si) n.add(clave); else n.delete(clave); return n })
   const file = useRef<HTMLInputElement>(null)
   const mapa = useMemo(() => new Map((ejercicios ?? []).map((e) => [e.id!, e])), [ejercicios])
 
@@ -354,6 +357,7 @@ export function ImportScreen() {
     const m = new Map<string, Resolucion>()
     for (const d of r.desconocidos) m.set(d.clave, { tipo: 'crear', nombre: d.original, grupo: d.grupo ?? 'full_body' })
     borradores.current = new Map()
+    setConfirmados(new Set())
     setRes(m); setImp(r)
   }
   // Copia el pedido para el asistente. Si el navegador no deja copiar, lo muestra para copiarlo a mano.
@@ -501,7 +505,7 @@ export function ImportScreen() {
             {imp.desconocidos.length > 0 && (
               <>
                 <h2>Ejercicios que no están en la app · {imp.desconocidos.length}</h2>
-                <div className="banner">Para cada uno elegí: crearlo como ejercicio nuevo (podés cambiarle el nombre) o vincularlo a uno que ya existe.</div>
+                <div className="banner">Para cada uno elegí: crearlo como ejercicio nuevo (revisá el nombre y el músculo) o vincularlo a uno que ya existe.</div>
                 {imp.desconocidos.map((d) => {
                   const r = res.get(d.clave)!
                   return (
@@ -509,19 +513,28 @@ export function ImportScreen() {
                       <div className="xsmall muted">En el archivo</div>
                       <b>{d.original}</b>
                       <div className="row" style={{ margin: '9px 0' }}>
-                        <button className={`chip grow${r.tipo === 'crear' ? ' on' : ''}`} aria-pressed={r.tipo === 'crear'} onClick={() => { if (r.tipo !== 'crear') poner(d.clave, borradores.current.get(d.clave) ?? { tipo: 'crear', nombre: d.original, grupo: d.grupo ?? 'full_body' }) }}>Crear nuevo</button>
+                        <button className={`chip grow${r.tipo === 'crear' ? ' on' : ''}`} aria-pressed={r.tipo === 'crear'} onClick={() => {
+                          const nuevo = r.tipo === 'crear' ? r : borradores.current.get(d.clave) ?? { tipo: 'crear' as const, nombre: d.original, grupo: d.grupo ?? 'full_body' }
+                          if (r.tipo !== 'crear') poner(d.clave, nuevo)
+                          if (nuevo.tipo === 'crear' && nuevo.nombre.trim()) confirmar(d.clave, true)
+                        }}>Crear nuevo</button>
                         <button className={`chip grow${r.tipo === 'vincular' ? ' on' : ''}`} aria-pressed={r.tipo === 'vincular'} onClick={() => setVincular(d.clave)}>Vincular a existente</button>
                       </div>
                       {r.tipo === 'crear' ? (
                         <>
-                          <label className="f" style={{ marginTop: 0 }}>Nombre con el que queda en la app</label>
-                          <input value={r.nombre} aria-label="Nombre del ejercicio nuevo" onChange={(e) => poner(d.clave, { ...r, nombre: e.target.value })} />
-                          <label className="f">Músculo principal</label>
-                          <select value={r.grupo} aria-label="Grupo muscular" onChange={(e) => poner(d.clave, { ...r, grupo: e.target.value })}>
-                            {GRUPOS.map((g) => <option key={g} value={g}>{etiqueta(g)}</option>)}
-                          </select>
-                          {d.sugerencia && (
-                            <button className="btn ghost sm" style={{ marginTop: 4 }} onClick={() => poner(d.clave, { tipo: 'vincular', id: d.sugerencia!.id! })}>¿Es «{d.sugerencia.nombre}»? Vincular</button>
+                          <Desplegable abierto={!confirmados.has(d.clave)}>
+                            <label className="f" style={{ marginTop: 0 }}>Nombre con el que queda en la app</label>
+                            <input value={r.nombre} aria-label="Nombre del ejercicio nuevo" onChange={(e) => poner(d.clave, { ...r, nombre: e.target.value })} />
+                            <label className="f">Músculo principal</label>
+                            <select value={r.grupo} aria-label="Grupo muscular" onChange={(e) => poner(d.clave, { ...r, grupo: e.target.value })}>
+                              {GRUPOS.map((g) => <option key={g} value={g}>{etiqueta(g)}</option>)}
+                            </select>
+                            {d.sugerencia && (
+                              <button className="btn ghost sm" style={{ marginTop: 4 }} onClick={() => poner(d.clave, { tipo: 'vincular', id: d.sugerencia!.id! })}>¿Es «{d.sugerencia.nombre}»? Vincular</button>
+                            )}
+                          </Desplegable>
+                          {confirmados.has(d.clave) && (
+                            <button className="btn soft block sm" onClick={() => confirmar(d.clave, false)}>✓ Se crea «{r.nombre.trim()}» · {etiqueta(r.grupo)} · cambiar</button>
                           )}
                         </>
                       ) : (

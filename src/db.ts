@@ -157,6 +157,8 @@ export interface Settings {
   /** Momento de la última copia de seguridad y hasta qué sesión (id) llegó. */
   ultima_copia?: number
   copia_hasta?: number
+  /** Cuándo se pospuso por última vez el recordatorio de copia ("Recordámelo en 3 meses"). */
+  copia_aviso?: number
 }
 export const SETTINGS_DEFAULT: Settings = {
   tema: 'claro',
