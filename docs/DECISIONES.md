@@ -2,6 +2,19 @@
 
 Registro de qué se decidió y por qué. Lo más nuevo, arriba.
 
+## 06-12-2026 — Aviso al salir sin guardar y notas por ejercicio
+
+| Decisión | Razón |
+|---|---|
+| Salir con datos sin guardar pregunta "Guardar / Salir sin guardar / Seguir editando" en todos lados, no solo en el editor de días | Pedido del dueño. Va en el formulario de ejercicio, otra actividad, la revisión al importar y las hojas de peso y medidas. Sin cambios, sale directo |
+| "Terminar sesión" no pregunta: recuerda el esfuerzo, las notas, la duración y la casilla del plan si se vuelve a la sesión | Ahí "Guardar" sería terminar la sesión, y volver es justamente para seguir entrenando. Se olvida al guardar o descartar |
+| Lo que se guarda solo (la sesión en curso, editar una sesión guardada, Ajustes) no pregunta | No hay nada que perder |
+| Notas durante la sesión: van por ejercicio, quedan hasta que se borran y aparecen cada vez que toca ese ejercicio, sea del día que sea | Pedido del dueño ("va por ejercicio"). Sirven para lo que se repite: el asiento de una máquina, un agarre, una molestia |
+| Es un campo aparte (`nota_propia`), no las notas del catálogo | 11 ejercicios de fábrica traen notas internas (siglas sin resolver, cómo se registra el cardio) que no deben mezclarse ni borrarse |
+| Borrar la nota pide confirmación; dejarla vacía también la borra | Se borra con un toque en ✕ en plena sesión: un toque sin querer no debería perderla |
+| No se pueden ajustar los factores de los músculos secundarios (siguen en media serie cada uno) | Consultado con el dueño: no vale la pena. "Series por grupo muscular" es una aproximación de todas formas |
+| Al terminar, los bloques sin tildar siguen descartándose, sin un botón para marcarlos | Consultado con el dueño: queda como está. Solo se guarda lo tildado |
+
 ## 02-12-2026 — Recordatorio de copia, importar y pedido para la IA
 
 | Decisión | Razón |

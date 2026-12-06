@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Exercise, type Mide } from '../db'
-import { Catalogo, Chevron, Chips, guardarMediaDe, HistorialLista, MAX_MEDIA_MB, MediaView, problemaMedia, TopBar, useDialogos, useNav, useTieneMedia } from '../ui'
+import { Catalogo, Chevron, Chips, guardarMediaDe, HistorialLista, MAX_MEDIA_MB, MediaView, problemaMedia, sinGuardia, TopBar, useDialogos, useGuardarAlSalir, useNav, useTieneMedia } from '../ui'
 import { numES, EQUIPOS, etiqueta, GRUPOS, historicoEjercicio, PATRONES, progresoDe, rotuloPeso, unidadDe, unidadPeso, type SesionDeEjercicio } from '../lib'
 import { crearEjercicio } from '../actions'
 import { GraficoPesos } from './Progress'
+import { NotaPropia } from './Session'
 
 export function ExercisesScreen() {
   const nav = useNav()
@@ -36,6 +37,7 @@ export function ExerciseScreen({ id }: { id: number }) {
   useEffect(() => { let v = true; void historicoEjercicio(id, 40).then((h) => { if (v) setHist(h) }); return () => { v = false } }, [id])
   const tieneMedia = useTieneMedia(id, ex?.url, ex?.slug)
   const propia = useLiveQuery(() => db.media.where('exercise_id').equals(id).count(), [id])
+  const [escribiendo, setEscribiendo] = useState(false)
   if (!ex) return <><TopBar titulo="Ejercicio" atras /><div className="main sin-tabs"><div className="empty">Cargando…</div></div></>
 
   const { medida, puntos } = progresoDe((hist ?? []).flatMap((s) => s.sets.filter((x) => x.tipo !== 'calentamiento').map((set) => ({ fecha: s.fecha, set }))))
@@ -65,6 +67,7 @@ export function ExerciseScreen({ id }: { id: number }) {
           </div>
           {ex.alias.length > 0 && <div className="xsmall muted" style={{ marginTop: 8 }}>También conocido como: {ex.alias.join(', ')}</div>}
           {ex.notas && <div className="xsmall muted" style={{ marginTop: 6 }}>{ex.notas}</div>}
+          <NotaPropia ex={ex} escribiendo={escribiendo} setEscribiendo={setEscribiendo} />
         </div>
 
         <div style={{ marginBottom: 10 }}>
@@ -94,10 +97,15 @@ export function ExerciseScreen({ id }: { id: number }) {
   )
 }
 
+const EJ_NUEVO: Partial<Exercise> = { nombre: '', grupo: 'pecho', equipo: 'barra', patron: 'aislamiento', mide: 'reps', vol: true, unilateral: false, lastre: false, inc: 2.5, alias: [] }
+// Foto del formulario para saber si cambió algo. Vacío, null y false cuentan igual (escribir y borrar no es un cambio).
+const fotoForm = (f: Partial<Exercise>, alias: string): string => JSON.stringify({ f, alias: alias.trim() }, (_, v) => (v === null || v === '' || v === false ? undefined : v))
+
 export function ExerciseFormScreen({ id }: { id: number | null }) {
   const nav = useNav()
   const { confirmar, avisar } = useDialogos()
-  const [f, setF] = useState<Partial<Exercise>>({ nombre: '', grupo: 'pecho', equipo: 'barra', patron: 'aislamiento', mide: 'reps', vol: true, unilateral: false, lastre: false, inc: 2.5, alias: [] })
+  const [f, setF] = useState<Partial<Exercise>>(EJ_NUEVO)
+  const [base, setBase] = useState<string | null>(() => (id == null ? fotoForm(EJ_NUEVO, '') : null))   // al editar, cuando se carga
   const [alias, setAlias] = useState('')
   const [mas, setMas] = useState(false)
   const [usos, setUsos] = useState(0)
@@ -123,7 +131,7 @@ export function ExerciseFormScreen({ id }: { id: number | null }) {
   }
   useEffect(() => {
     if (id == null) return
-    void db.exercises.get(id).then((e) => { if (e) { setF(e); setAlias(e.alias.join(', ')) } })
+    void db.exercises.get(id).then((e) => { if (e) { setF(e); setAlias(e.alias.join(', ')); setBase(fotoForm(e, e.alias.join(', '))) } })
     void db.setLogs.where('exercise_id').equals(id).count().then(setUsos)
   }, [id])
   const guardar = async () => {
@@ -133,15 +141,18 @@ export function ExerciseFormScreen({ id }: { id: number | null }) {
     if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`
     const datos = { ...f, nombre, url, alias: alias.split(',').map((a) => a.trim()).filter(Boolean), sec: (f.sec ?? []).filter((x) => x.grupo !== f.grupo) }
     try {
-      if (id != null) { await db.exercises.update(id, { ...datos, editado: true }); await guardarMedia(id); nav.volver() }
+      if (id != null) { await db.exercises.update(id, { ...datos, editado: true }); await guardarMedia(id); sinGuardia(); nav.volver() }
       else {
         const nid = await crearEjercicio(datos as Partial<Exercise> & { nombre: string })
         if (url) await db.exercises.update(nid, { url })
         await guardarMedia(nid)
+        sinGuardia()
         nav.reemplazar({ v: 'ejercicio', id: nid })
       }
     } catch { avisar('No se pudo guardar. Si adjuntaste un archivo grande, probá con uno más liviano.') }
   }
+  const sucio = base != null && (fotoForm(f, alias) !== base || !!archivoNuevo || quitarMedia)
+  useGuardarAlSalir(sucio, guardar, id != null ? 'Cambiaste este ejercicio y todavía no lo guardaste.' : 'Todavía no guardaste el ejercicio nuevo.')
   const sel = (k: 'grupo' | 'equipo' | 'patron', ops: string[], label: string) => (
     <>
       <label className="f" htmlFor={`s-${k}`}>{label}</label>
@@ -233,7 +244,7 @@ export function ExerciseFormScreen({ id }: { id: number | null }) {
           <button className="btn ghost block danger" style={{ marginTop: 8 }} onClick={async () => {
             const enPlanes = (await db.planDays.toArray()).some((d) => d.bloques.some((b) => b.ejercicios.some((e) => e.exercise_id === id)))
             if (enPlanes) { avisar('Está en uso en un plan. Quitalo del plan o archivalo.'); return }
-            if (await confirmar({ titulo: '¿Borrar este ejercicio?', ok: 'Borrar', peligro: true })) { await db.media.delete(id); await db.exercises.delete(id); nav.raiz({ v: 'ejercicios' }) }
+            if (await confirmar({ titulo: '¿Borrar este ejercicio?', ok: 'Borrar', peligro: true })) { await db.media.delete(id); await db.exercises.delete(id); sinGuardia(); nav.raiz({ v: 'ejercicios' }) }
           }}>Borrar ejercicio</button>
         )}
         {id != null && usos > 0 && <div className="xsmall muted center" style={{ marginTop: 10 }}>Tiene {usos} series registradas, así que no se puede borrar; sí archivar.</div>}

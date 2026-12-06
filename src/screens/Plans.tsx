@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Exercise, type PBlock, type PlanDay, type PSet, type Tecnica } from '../db'
-import { alinearArriba, bajarConEnter, Chevron, Chips, Desplegable, Picker, Sheet, sinGuardia, Stepper, TopBar, useDialogos, useGuardiaSalida, useNav } from '../ui'
+import { alinearArriba, bajarConEnter, Chevron, Chips, Desplegable, Picker, Sheet, sinGuardia, Stepper, TopBar, useDialogos, useGuardarAlSalir, useNav } from '../ui'
 import { AYUDA_TEC, etiqueta, plural, GRUPOS, guardarArchivo, NOMBRE_TEC, numES, pesoDesdeTexto, pesoTxt, resumenSets, rotuloPeso, setValido, slugify } from '../lib'
 import { activarPlan, borrarPlan, duplicarDia, reordenarDias } from '../actions'
 import { EJEMPLO_PLAN, exportarPlan, guardarPlan, leerPlan, pedidoParaIA, type ImpPlan, type Resolucion } from '../plan'
@@ -161,7 +161,7 @@ const aTxt = (n: number | null | undefined): string => (n == null ? '' : numES(n
 
 export function PlanDayScreen({ id }: { id: number }) {
   const nav = useNav()
-  const { confirmar, elegir } = useDialogos()
+  const { confirmar } = useDialogos()
   const dia = useLiveQuery(() => db.planDays.get(id), [id])
   const ejercicios = useLiveQuery(() => db.exercises.toArray(), [])
   const [picker, setPicker] = useState<{ b: number; e: number | null } | null>(null)
@@ -178,12 +178,7 @@ export function PlanDayScreen({ id }: { id: number }) {
     if (Object.keys(c).length) await db.planDays.update(id, c)
     sinGuardia(); nav.volver()
   }
-  const alSalir = async () => {
-    const r = await elegir({ titulo: '¿Guardar los cambios?', texto: 'Cambiaste este día del plan y todavía no lo guardaste.', ok: 'Guardar', otro: 'Salir sin guardar', cancelar: 'Seguir editando' })
-    if (r === 'ok') await guardarTodo()
-    else if (r === 'otro') { sinGuardia(); nav.volver() }
-  }
-  useGuardiaSalida(sucio, () => void alSalir())
+  useGuardarAlSalir(sucio, guardarTodo, 'Cambiaste este día del plan y todavía no lo guardaste.')
   const [rev, setRev] = useState(0)
   const [abierto, setAbierto] = useState<number | null | undefined>(undefined)
   const irA = useRef<number | null>(null)   // bloque recién abierto: la pantalla lo lleva arriba
@@ -372,12 +367,16 @@ export function ImportScreen() {
     try {
       const id = await guardarPlan(imp, res, activar)
       avisar('Plan importado.')
+      sinGuardia()
       nav.reemplazar({ v: 'plan', id })
     } catch (e) {
       avisar(e instanceof Error ? e.message : 'No se pudo importar.')
       setOcupado(false)
     }
   }
+  // Salir en plena revisión pierde lo resuelto (ejercicios nuevos y vinculados): se pregunta antes.
+  useGuardarAlSalir(!!imp && !imp.errores.length, importar,
+    { titulo: '¿Importar el plan?', texto: 'Todavía no lo importaste. Si salís, se pierde lo que revisaste.', ok: 'Importar', otro: 'Salir sin importar', cancelar: 'Seguir revisando' })
 
   const cajaPedido = pedido != null && (
     <>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, setSettings, type Activity, type Settings } from '../db'
-import { alinearArriba, Chips, Desplegable, Escala10, Picker, Stepper, TopBar, useDialogos, useNav } from '../ui'
+import { alinearArriba, Chips, Desplegable, Escala10, Picker, sinGuardia, Stepper, TopBar, useDialogos, useGuardarAlSalir, useNav } from '../ui'
 import { agruparPorDia, duracionSesion, plural, fechaDe, fmtFechaLarga, hoyISO, isoDe, MESES, resumenSets, setValido } from '../lib'
 import { agregarEjercicio, descartarSesion, iniciarSesion, sesionEnCurso } from '../actions'
 import { ElegirDia, PREGUNTAS } from './Today'
@@ -106,15 +106,18 @@ export function ActivityScreen({ id, fecha, settings }: { id: number | null; fec
   const nav = useNav()
   const { confirmar, avisar } = useDialogos()
   const [a, setA] = useState<Activity>({ fecha, tipo: '', dur_min: 60, esfuerzo: null, notas: null })
+  const [base, setBase] = useState<string | null>(() => (id == null ? JSON.stringify(a) : null))   // para saber si cambió algo
   const [nuevoTipo, setNuevoTipo] = useState('')
-  useEffect(() => { if (id != null) void db.activities.get(id).then((x) => x && setA(x)) }, [id])
+  useEffect(() => { if (id != null) void db.activities.get(id).then((x) => { if (x) { setA(x); setBase(JSON.stringify(x)) } }) }, [id])
 
   const guardar = async () => {
     if (!a.tipo) { avisar('Elegí qué actividad hiciste.'); return }
     if (!a.fecha) { avisar('Falta la fecha.'); return }
     if (id != null) await db.activities.put({ ...a, id }); else await db.activities.add(a)
-    nav.volver()
+    sinGuardia(); nav.volver()
   }
+  useGuardarAlSalir(base != null && JSON.stringify(a) !== base, guardar,
+    id != null ? 'Cambiaste esta actividad y todavía no la guardaste.' : 'Todavía no guardaste la actividad.')
   const agregarTipo = async () => {
     const t = nuevoTipo.trim()
     if (!t) return
@@ -148,7 +151,7 @@ export function ActivityScreen({ id, fecha, settings }: { id: number | null; fec
         <button className="btn primary block lg" onClick={() => void guardar()}>Guardar</button>
         {id != null && (
           <button className="btn ghost block danger" style={{ marginTop: 8 }} onClick={async () => {
-            if (await confirmar({ titulo: '¿Borrar esta actividad?', ok: 'Borrar', peligro: true })) { await db.activities.delete(id); nav.volver() }
+            if (await confirmar({ titulo: '¿Borrar esta actividad?', ok: 'Borrar', peligro: true })) { await db.activities.delete(id); sinGuardia(); nav.volver() }
           }}>Borrar actividad</button>
         )}
       </div>

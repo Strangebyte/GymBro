@@ -87,12 +87,33 @@ export function useGuardiaSalida(activa: boolean, alIntentarSalir: () => void): 
 /** Quita la guardia ya mismo, para poder salir después de guardar o descartar. */
 export function sinGuardia(): void { guardia = null }
 
-/** Registra una hoja o diálogo abierto para que el botón atrás lo cierre. */
-function useCapa(cerrar: () => void): void {
+/** La pregunta de siempre al salir con cambios sin guardar. */
+export const preguntaGuardar = (texto: string) => ({ titulo: '¿Guardar los cambios?', texto, ok: 'Guardar', otro: 'Salir sin guardar', cancelar: 'Seguir editando' })
+
+/**
+ * Pantalla con cambios sin guardar: salir (flecha o botón atrás) pregunta Guardar / Salir sin guardar / Seguir editando.
+ * `guardar` tiene que llamar a `sinGuardia()` antes de irse; si algo falta, avisa y se queda. `pregunta`: el texto
+ * de la pregunta de siempre, o una pregunta entera si "Guardar" no es la palabra justa.
+ */
+export function useGuardarAlSalir(sucio: boolean, guardar: () => unknown, pregunta: string | Eleccion): void {
+  const nav = useNav()
+  const { elegir } = useDialogos()
+  useGuardiaSalida(sucio, () => void (async () => {
+    const r = await elegir(typeof pregunta === 'string' ? preguntaGuardar(pregunta) : pregunta)
+    if (r === 'ok') await guardar()
+    else if (r === 'otro') { sinGuardia(); nav.volver() }
+  })())
+}
+
+/**
+ * Registra una hoja o diálogo abierto para que el botón atrás lo cierre. `cerrar` recibe `seguirAbierta`: si en vez de
+ * cerrarse pregunta algo (tiene datos sin guardar), la llama y la capa vuelve a quedar registrada.
+ */
+function useCapa(cerrar: (seguirAbierta: () => void) => void): void {
   const ref = useRef(cerrar)
   ref.current = cerrar
   useEffect(() => {
-    const fn = () => ref.current()
+    const fn = (): void => ref.current(() => { abiertas.push(fn); atras.sumar() })
     abiertas.push(fn)
     atras.sumar()
     return () => { const i = abiertas.indexOf(fn); if (i >= 0) { abiertas.splice(i, 1); atras.quitar(1) } }
@@ -104,7 +125,7 @@ function Capa({ cerrar }: { cerrar: () => void }) { useCapa(cerrar); return null
 interface Pregunta { titulo: string; texto?: string; ok?: string; peligro?: boolean }
 type Confirmar = (p: Pregunta) => Promise<boolean>
 /** Pregunta con dos acciones además de cancelar. Devuelve cuál se eligió, o null si se canceló. */
-interface Eleccion { titulo: string; texto?: string; ok: string; otro: string; cancelar?: string }
+export interface Eleccion { titulo: string; texto?: string; ok: string; otro: string; cancelar?: string }
 type Elegir = (p: Eleccion) => Promise<'ok' | 'otro' | null>
 const DlgCtx = createContext<{ confirmar: Confirmar; elegir: Elegir; avisar: (t: string) => void }>({ confirmar: async () => false, elegir: async () => null, avisar: () => {} })
 export const useDialogos = () => useContext(DlgCtx)
@@ -236,16 +257,26 @@ function useFondoFijo(): void {
 }
 function FondoFijo() { useFondoFijo(); return null }
 
-export function Sheet(props: { titulo: string; onCerrar: () => void; children: ReactNode; full?: boolean; accion?: ReactNode }) {
+/** Hoja que sube desde abajo. Con `sucio` (datos cargados sin guardar), cerrarla de cualquier forma pregunta antes. */
+export function Sheet(props: { titulo: string; onCerrar: () => void; children: ReactNode; full?: boolean; accion?: ReactNode; sucio?: boolean; onGuardar?: () => void }) {
+  const { elegir } = useDialogos()
+  const p = useRef(props)
+  p.current = props
+  const preguntar = async () => {
+    const r = await elegir(preguntaGuardar('Cargaste datos y todavía no los guardaste.'))
+    if (r === 'ok') p.current.onGuardar?.()
+    else if (r === 'otro') p.current.onCerrar()
+  }
+  const cerrar = () => { if (props.sucio) void preguntar(); else props.onCerrar() }
   useFondoFijo()
-  useCapa(props.onCerrar)
+  useCapa((seguirAbierta) => { if (p.current.sucio) { seguirAbierta(); void preguntar() } else p.current.onCerrar() })
   return (
-    <div className="overlay" onClick={props.onCerrar}>
+    <div className="overlay" onClick={cerrar}>
       <div className={`sheet${props.full ? ' full' : ''}`} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-h">
           <h3 className="grow">{props.titulo}</h3>
           {props.accion}
-          <button className="icon-btn" onClick={props.onCerrar} aria-label="Cerrar">✕</button>
+          <button className="icon-btn" onClick={cerrar} aria-label="Cerrar">✕</button>
         </div>
         <div className="sheet-b">{props.children}</div>
       </div>

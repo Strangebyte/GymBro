@@ -160,6 +160,28 @@ export function EncabezadoBloque(props: { num: number | string; nombre: string; 
 // ------------------------------------------------------------------ tarjeta de ejercicio
 const aNum = (v: string): number | null => { const n = Number(v.replace(',', '.')); return v.trim() === '' || !Number.isFinite(n) ? null : n }
 
+/**
+ * Nota propia del ejercicio ("asiento en el 4"). Se escribe durante la sesión, queda en el ejercicio (no en el plan ni en
+ * la sesión) y aparece cada vez que toca, hasta que se borra. Tocarla deja corregirla.
+ */
+export function NotaPropia({ ex, escribiendo, setEscribiendo }: { ex: Exercise; escribiendo: boolean; setEscribiendo: (v: boolean) => void }) {
+  const { confirmar } = useDialogos()
+  if (escribiendo) return (
+    <textarea className="nota-txt" rows={2} autoFocus defaultValue={ex.nota_propia ?? ''} placeholder="Ej.: asiento en el 4, agarre cerrado"
+      aria-label={`Tu nota de ${ex.nombre}`}
+      onBlur={(e) => { const t = e.target.value.trim() || null; if (t !== (ex.nota_propia ?? null)) void db.exercises.update(ex.id!, { nota_propia: t }); setEscribiendo(false) }} />
+  )
+  if (!ex.nota_propia) return null
+  return (
+    <div className="xsmall nota-mia">
+      <button className="grow" onClick={() => setEscribiendo(true)} aria-label={`Corregir tu nota de ${ex.nombre}`}><b>Tu nota:</b> {ex.nota_propia}</button>
+      <button className="x" aria-label={`Borrar tu nota de ${ex.nombre}`} onClick={async () => {
+        if (await confirmar({ titulo: '¿Borrar tu nota?', texto: `«${ex.nota_propia}» deja de aparecer en ${ex.nombre}.`, ok: 'Borrar', peligro: true })) await db.exercises.update(ex.id!, { nota_propia: null })
+      }}>✕</button>
+    </div>
+  )
+}
+
 /** Tarjeta de un ejercicio con sus series. `editando`: corrige una sesión ya guardada (las series nuevas nacen hechas). */
 export function Tarjeta(props: { item: Item; sesion: Session; porEjercicio: boolean; onMarcar: () => void; editando?: boolean }) {
   const { item, sesion, porEjercicio, onMarcar, editando = false } = props
@@ -168,6 +190,7 @@ export function Tarjeta(props: { item: Item; sesion: Session; porEjercicio: bool
   const [previo, setPrevio] = useState<{ fecha: string; txt: string } | null>(null)
   const [hoja, setHoja] = useState<'historial' | 'media' | 'cambiar' | null>(null)
   const [tramosDe, setTramosDe] = useState<number | null>(null)   // serie con la ventana de técnica abierta
+  const [escribiendo, setEscribiendo] = useState(false)          // escribiendo la nota propia del ejercicio
   const tieneMedia = useTieneMedia(ex.id!, ex.url, ex.slug)
   const nota = useLiveQuery(async () => {
     if (sesion.plan_day_id == null) return null
@@ -198,7 +221,8 @@ export function Tarjeta(props: { item: Item; sesion: Session; porEjercicio: bool
         <button className="mini" onClick={() => setHoja('historial')} aria-label={`Historial de ${ex.nombre}`}>{Ico.reloj}</button>
         {porEjercicio && <button className={`tilde ch${listo ? ' on' : ''}`} aria-pressed={listo} aria-label={`${listo ? 'Desmarcar' : 'Marcar hecho'} ${ex.nombre}`} onClick={onMarcar}>✓</button>}
       </div>
-      {nota && <div className="xsmall nota">Nota: {nota}</div>}
+      {nota && <div className="xsmall nota">Nota del plan: {nota}</div>}
+      <NotaPropia ex={ex} escribiendo={escribiendo} setEscribiendo={setEscribiendo} />
       {!editando && (
         <div className="xsmall muted" style={{ marginTop: 2 }}>
           {previo ? <>Últ. vez ({fmtFechaCorta(previo.fecha)}): <span className="mono">{previo.txt}</span></> : 'Primera vez que lo registrás'}
@@ -230,6 +254,7 @@ export function Tarjeta(props: { item: Item; sesion: Session; porEjercicio: bool
       <div className="acc">
         <button onClick={() => void agregarSerie(sets, editando)}>+ Serie</button>
         <button onClick={() => setHoja('cambiar')}>Cambiar ejercicio</button>
+        {!ex.nota_propia && !escribiendo && <button onClick={() => setEscribiendo(true)} aria-label={`Agregar una nota a ${ex.nombre}`}>+ Nota</button>}
         <button className="q" onClick={() => void quitar()}>Quitar</button>
       </div>
 
@@ -303,16 +328,29 @@ function TramosHoja({ s, ex, onCerrar }: { s: SetLog; ex: Exercise; onCerrar: ()
 }
 
 // ------------------------------------------------------------------ cierre
+// Lo cargado al terminar (esfuerzo, notas, duración…) se recuerda si vuelve a la sesión y regresa. No se pregunta al
+// salir: ahí "Guardar" sería terminar la sesión, y volver a la sesión es justamente para seguir entrenando.
+let cierre: { sesion: number; srpe: number | null; notas: string; actualizar: boolean; dur: number | null; aMano: boolean } | null = null
+
 export function CerrarScreen() {
   const nav = useNav()
   const { confirmar } = useDialogos()
   const sesion = useLiveQuery(() => sesionEnCurso(), [])
   const sets = useLiveQuery(async () => (sesion?.id ? db.setLogs.where('session_id').equals(sesion.id).toArray() : []), [sesion?.id])
-  const [srpe, setSrpe] = useState<number | null>(null)
-  const [notas, setNotas] = useState('')
-  const [actualizar, setActualizar] = useState(false)
-  const [dur, setDur] = useState<number | null>(60)
-  const [aMano, setAMano] = useState(false)   // el reloj siguió corriendo (se olvidó de terminarla): la duración la pone él
+  const [srpe, setSrpe] = useState<number | null>(cierre?.srpe ?? null)
+  const [notas, setNotas] = useState(cierre?.notas ?? '')
+  const [actualizar, setActualizar] = useState(cierre?.actualizar ?? false)
+  const [dur, setDur] = useState<number | null>(cierre ? cierre.dur : 60)
+  const [aMano, setAMano] = useState(cierre?.aMano ?? false)   // el reloj siguió corriendo (se olvidó de terminarla): la duración la pone él
+  useEffect(() => {
+    if (sesion?.id == null) return
+    if (cierre && cierre.sesion !== sesion.id) {   // quedó de otra sesión (descartada desde otro lado): se empieza de cero
+      cierre = null
+      setSrpe(null); setNotas(''); setActualizar(false); setDur(60); setAMano(false)
+      return
+    }
+    cierre = { sesion: sesion.id, srpe, notas, actualizar, dur, aMano }
+  }, [sesion?.id, srpe, notas, actualizar, dur, aMano])
   if (!sesion || !sets) return <><TopBar titulo="Terminar sesión" atras /><div className="main sin-tabs"><div className="empty">No hay sesión en curso.</div></div></>
   const hechas = sets.filter((s) => s.hecha).length
   const pend = sets.length - hechas
@@ -365,11 +403,13 @@ export function CerrarScreen() {
         )}
         <button className="btn primary block lg" disabled={hechas === 0} onClick={async () => {
           await terminarSesion(sesion, srpe, notas.trim() || null, actualizar, durManual ? dur : null)
+          cierre = null
           nav.raiz({ v: 'hoy' })
         }}>Guardar sesión</button>
         <button className="btn ghost block danger" style={{ marginTop: 8 }} onClick={async () => {
           if (await confirmar({ titulo: '¿Descartar la sesión?', texto: 'Se borra todo lo registrado en esta sesión.', ok: 'Descartar', peligro: true })) {
             await descartarSesion(sesion.id!)
+            cierre = null
             nav.raiz({ v: 'hoy' })
           }
         }}>Descartar sesión</button>

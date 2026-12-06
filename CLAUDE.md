@@ -20,7 +20,7 @@ npm run seed         # regenera src/seed.json, src/seed-historial.json y data/*.
 npm run test:e2e     # requiere dist/ y: pip install playwright && playwright install chromium
 ```
 
-Antes de dar algo por terminado: `npm run build && npm run test:e2e`. Las 182 verificaciones tienen que pasar
+Antes de dar algo por terminado: `npm run build && npm run test:e2e`. Las 204 verificaciones tienen que pasar
 y no puede haber errores de consola. Si cambiás un flujo, actualizá `tests/e2e.py` en el mismo cambio.
 
 ## Cómo trabajar
@@ -68,7 +68,7 @@ docs/          Decisiones, formato de plan, deploy, fuentes, histórico
 
 | Tabla | Qué guarda |
 |---|---|
-| `exercises` | Catálogo. `vol:false` = movilidad/activación. `lastre` = el peso es el agregado. `alias[]` para reconocer nombres al importar |
+| `exercises` | Catálogo. `vol:false` = movilidad/activación. `lastre` = el peso es el agregado. `alias[]` para reconocer nombres al importar. `nota_propia`: la nota que el usuario deja en la sesión |
 | `plans` | Plan. `activo` (uno solo) y `cursor` (índice del próximo día de la rotación) |
 | `planDays` | Día de un plan. `bloques[]` anidados: bloque → ejercicios → series prescriptas (`PSet`) |
 | `sessions` | Sesión de gym. `estado`, `wellness` (5 ítems 1-5), `srpe`, `origen: app \| importado` |
@@ -126,6 +126,14 @@ docs/          Decisiones, formato de plan, deploy, fuentes, histórico
   contador de series (lo pidió sacar).
 - En la sesión, reps y peso se escriben a mano en una tabla compacta (recuadros de 32 px de alto, pedido del dueño).
   RIR, RPE, fallo y calentamiento **no** se editan ahí: se configuran en el plan y se ven como "objetivo".
+- Nota propia por ejercicio (`nota_propia`, `<NotaPropia>` en Session.tsx): se escribe en la sesión con "+ Nota", queda en
+  el ejercicio (no en el plan ni en la sesión) y aparece cada vez que toca, hasta que se borra (✕, con confirmación).
+  Tocarla la corrige; también se ve en la ficha. Es aparte de `notas` porque 11 ejercicios de fábrica traen notas
+  internas del catálogo. En la tarjeta, la nota del día del plan se rotula "Nota del plan".
+- Salir de algo con datos sin guardar pregunta "Guardar / Salir sin guardar / Seguir editando" (pedido del dueño, en todos
+  lados): editor de días, formulario de ejercicio, otra actividad, revisión al importar ("¿Importar el plan?") y las hojas
+  de peso y medidas. Sin cambios, sale sin preguntar. "Terminar sesión" no pregunta: recuerda lo cargado si se vuelve a
+  la sesión (ahí "Guardar" sería terminarla). Lo que se guarda solo (sesión, editar una sesión, ajustes) no necesita.
 - Enter en una tabla de series (sesión y editor de días) pasa al mismo campo de la serie de abajo; en la última, cierra
   el teclado (`bajarConEnter` en ui.tsx). Los campos llevan `enterKeyHint="enter"`: con "siguiente", Android salta
   solo al campo de al lado y la página no se entera.
@@ -200,9 +208,13 @@ docs/          Decisiones, formato de plan, deploy, fuentes, histórico
 - **iPhone agranda la pantalla** al tocar un campo con letra de menos de 16px. Por eso styles.css fuerza 16px en
   todos los campos solo en iOS (`@supports (-webkit-touch-callout: none)`). No sacarlo.
 - **Hooks antes de cualquier `return`** condicional (las pantallas devuelven "Cargando…" temprano).
-- **Pantallas con cambios sin guardar:** `useGuardiaSalida(sucio, alSalir)` (ui.tsx) intercepta la flecha de volver y el
-  botón atrás del teléfono; para salir de verdad, `sinGuardia()` y después `nav.volver()`. `useDialogos().elegir()` es
-  el diálogo de dos acciones más cancelar.
+- **Pantallas con cambios sin guardar:** `useGuardarAlSalir(sucio, guardar, texto)` (ui.tsx, sobre `useGuardiaSalida`)
+  intercepta la flecha de volver y el botón atrás del teléfono y hace la pregunta. `guardar` tiene que llamar a
+  `sinGuardia()` antes de `nav.volver()` (lo mismo cualquier salida por botón, como "Borrar"). Para saber si hay cambios,
+  comparar contra una foto tomada al cargar (no marcar "sucio" al pasar por un campo). `useDialogos().elegir()` es el
+  diálogo de dos acciones más cancelar.
+- **Hojas con datos para guardar:** `<Sheet sucio onGuardar>` pregunta al cerrarla con ✕, tocando afuera o con el botón
+  atrás (`useCapa` recibe `seguirAbierta` para no cerrarla mientras pregunta).
 - **Hojas y diálogos** fijan el fondo (`useFondoFijo`) y se registran para el botón atrás (`useCapa`). Si se
   agrega otro overlay, usar los dos.
 - **Botón atrás** (`atras` en ui.tsx): cada pantalla apilada y cada overlay abierto es una entrada del historial

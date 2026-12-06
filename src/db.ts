@@ -26,7 +26,10 @@ export interface Exercise {
   vol: boolean
   inc: number | null
   archivo: boolean
+  /** Notas del catálogo (de fábrica o del formulario). */
   notas: string | null
+  /** Nota que el usuario deja durante la sesión ("asiento en el 4"): aparece cada vez que toca el ejercicio, hasta que la borra. */
+  nota_propia?: string | null
   alias: string[]
   custom: boolean
   /** Ya no se usa (había un cronómetro de descanso, se sacó el 20-11-2026). Queda por los datos guardados. */

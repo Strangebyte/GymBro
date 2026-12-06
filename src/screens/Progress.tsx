@@ -92,7 +92,7 @@ function CargarPeso({ ultimo, onCerrar, onListo }: { ultimo: number | null; onCe
     onListo()
   }
   return (
-    <Sheet titulo="Registrar peso" onCerrar={onCerrar}>
+    <Sheet titulo="Registrar peso" onCerrar={onCerrar} sucio={txt.trim() !== ''} onGuardar={() => void guardar()}>
       <label className="f" style={{ marginTop: 0 }} htmlFor="pcf">Fecha</label>
       <input id="pcf" type="date" value={fecha} max={hoyISO()} onChange={(e) => setFecha(e.target.value)} />
       <label className="f" htmlFor="pcp">Peso ({unidadPeso()})</label>
@@ -191,7 +191,7 @@ function CargarMedidas({ filas, onCerrar, onListo }: { filas: Medidas[]; onCerra
     onListo()
   }
   return (
-    <Sheet titulo="Registrar medidas" onCerrar={onCerrar}>
+    <Sheet titulo="Registrar medidas" onCerrar={onCerrar} sucio={MEDIDAS.some((m) => (txt[m.k] ?? '').trim() !== (delDia(fecha)[m.k] ?? ''))} onGuardar={() => void guardar()}>
       <label className="f" style={{ marginTop: 0 }} htmlFor="mdf">Fecha</label>
       <input id="mdf" type="date" value={fecha} max={hoyISO()} onChange={(e) => { setFecha(e.target.value); setTxt(delDia(e.target.value)) }} />
       <button className="card tight" style={{ marginTop: 10 }} onClick={() => setAyuda((a) => !a)} aria-expanded={ayuda}>
