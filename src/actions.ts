@@ -64,6 +64,15 @@ export async function agregarSerie(sets: SetLog[], hecha = false): Promise<void>
   await db.setLogs.add({ ...ult, id: undefined, serie: ult.serie + 1, hecha, fallo: false, ts: Date.now(), plan: null, tec: null, tramos: undefined })
 }
 
+/** Lo que "Actualizar el plan" pone en una serie del plan a partir de la serie hecha: peso, reps (salvo "al fallo") y tiempo. */
+function conLoHecho(p: PSet, l: SetLog): PSet {
+  const n: PSet = { ...p }
+  if (l.peso_g != null) n.peso_g = l.peso_g
+  if (l.reps != null && !p.fallo) n.reps = l.reps
+  if (l.seg != null) n.seg = l.seg
+  return n
+}
+
 export async function terminarSesion(
   sesion: Session, srpe: number | null, notas: string | null, actualizarPlan: boolean, durMin: number | null = null,
 ): Promise<void> {
@@ -92,12 +101,7 @@ export async function terminarSesion(
               ...e,
               series: e.series.map((p, j) => {
                 const l = hechas.find((s) => s.exercise_id === e.exercise_id && s.bloque === b.orden && s.orden === i + 1 && s.serie === j + 1)
-                if (!l) return p
-                const n: PSet = { ...p }
-                if (l.peso_g != null) n.peso_g = l.peso_g
-                if (l.reps != null && !p.fallo) n.reps = l.reps
-                if (l.seg != null) n.seg = l.seg
-                return n
+                return l ? conLoHecho(p, l) : p
               }),
             })),
           }))
@@ -113,6 +117,85 @@ export async function terminarSesion(
         }
       }
     }
+  })
+}
+
+// ------------------------------------------------------------------ corregir después "Actualizar el plan"
+type CampoPlan = 'peso_g' | 'reps' | 'seg'
+const CAMPOS_PLAN: CampoPlan[] = ['peso_g', 'reps', 'seg']
+/** Un número de una serie del plan que pasa de `antes` a `despues`. `orden`: posición del ejercicio en el bloque. */
+export interface CambioPlan { exercise_id: number; bloque: number; orden: number; serie: number; campo: CampoPlan; antes: number | null; despues: number | null }
+export interface PlanDeSesion {
+  dia: PlanDay
+  /** 'si': el plan tiene los números de esta sesión (se actualizó); 'no': sigue como estaba. */
+  estado: 'si' | 'no'
+  /** Lo que cambia si se actualiza el plan ahora. */
+  aplicar: CambioPlan[]
+  /** Lo que vuelve a como estaba si se deshace. */
+  deshacer: CambioPlan[]
+  /** Series que se cambiaron a mano en el plan después de la sesión: deshacer no las toca. */
+  aMano: number
+}
+
+/**
+ * Para corregir después la casilla "Actualizar el plan" (se marcó sin querer, o se olvidó). Solo para la última sesión
+ * completada de ese día del plan: así nunca pisa lo que dejó una sesión más nueva. Deshacer vuelve a lo que el plan
+ * prescribía al empezar la sesión (la copia `plan` de cada serie), y solo en los números que siguen siendo los de la
+ * sesión: lo que se cambió a mano en el editor después, queda. Devuelve null si no hay nada para hacer.
+ */
+export async function planDeSesion(sesionId: number): Promise<PlanDeSesion | null> {
+  const s = await db.sessions.get(sesionId)
+  if (!s || s.estado !== 'completada' || s.plan_day_id == null) return null
+  const dia = await db.planDays.get(s.plan_day_id)
+  if (!dia) return null
+  const delDia = await db.sessions.filter((x) => x.plan_day_id === s.plan_day_id && x.estado === 'completada').toArray()
+  if (delDia.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.inicio - a.inicio)[0]?.id !== s.id) return null
+  const hechas = (await db.setLogs.where('session_id').equals(sesionId).toArray()).filter((l) => l.hecha)
+  const aplicar: CambioPlan[] = [], deshacer: CambioPlan[] = []
+  let aMano = 0
+  for (const b of dia.bloques) {
+    b.ejercicios.forEach((e, i) => e.series.forEach((p, j) => {
+      const l = hechas.find((x) => x.exercise_id === e.exercise_id && x.bloque === b.orden && x.orden === i + 1 && x.serie === j + 1)
+      if (!l) return
+      const donde = { exercise_id: e.exercise_id, bloque: b.orden, orden: i + 1, serie: j + 1 }
+      const nuevo = conLoHecho(p, l)
+      const actualizado = l.plan ? conLoHecho(l.plan, l) : null   // cómo quedaba esta serie al actualizar el plan con la sesión
+      let tocadaAMano = false
+      for (const c of CAMPOS_PLAN) {
+        const ahora = p[c] ?? null
+        if ((nuevo[c] ?? null) !== ahora) aplicar.push({ ...donde, campo: c, antes: ahora, despues: nuevo[c] ?? null })
+        if (!l.plan || !actualizado) continue
+        const orig = l.plan[c] ?? null, conSesion = actualizado[c] ?? null
+        if (conSesion === orig) continue                    // la sesión no cambiaba este número
+        if (ahora === conSesion) deshacer.push({ ...donde, campo: c, antes: ahora, despues: orig })
+        else if (ahora !== orig) tocadaAMano = true
+      }
+      if (tocadaAMano) aMano++
+    }))
+  }
+  if (!aplicar.length && !deshacer.length) return null
+  return { dia, estado: deshacer.length ? 'si' : 'no', aplicar, deshacer, aMano }
+}
+
+/** Escribe en el día del plan los cambios de `planDeSesion`. Solo los que siguen vigentes; no toca la rotación. */
+export async function cambiarPlan(diaId: number, cambios: CambioPlan[]): Promise<void> {
+  await db.transaction('rw', db.planDays, async () => {
+    const dia = await db.planDays.get(diaId)
+    if (!dia) return
+    const bloques = dia.bloques.map((b) => ({
+      ...b,
+      ejercicios: b.ejercicios.map((e, i) => ({
+        ...e,
+        series: e.series.map((p, j) => {
+          const cs = cambios.filter((c) => c.bloque === b.orden && c.orden === i + 1 && c.serie === j + 1 && c.exercise_id === e.exercise_id && (p[c.campo] ?? null) === c.antes)
+          if (!cs.length) return p
+          const n: PSet = { ...p }
+          for (const c of cs) n[c.campo] = c.despues
+          return n
+        }),
+      })),
+    }))
+    await db.planDays.update(diaId, { bloques })
   })
 }
 

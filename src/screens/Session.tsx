@@ -398,7 +398,7 @@ export function CerrarScreen() {
         {sesion.plan_day_id != null && (
           <button className="card row" onClick={() => setActualizar((a) => !a)} aria-pressed={actualizar}>
             <span className={`chip sm${actualizar ? ' on' : ''}`}>{actualizar ? '✓' : ''}</span>
-            <span className="grow small"><b>Actualizar el plan con los pesos y reps de hoy</b><br /><span className="muted xsmall">Si no lo marcás, el plan queda como está configurado. Los ejercicios agregados, cambiados o quitados hoy nunca tocan el plan.</span></span>
+            <span className="grow small"><b>Actualizar el plan con los pesos y reps de hoy</b><br /><span className="muted xsmall">Si no lo marcás, el plan queda como está configurado. Los ejercicios agregados, cambiados o quitados hoy nunca tocan el plan. Si te equivocás, se corrige después tocando la sesión en Hoy o en el Calendario.</span></span>
           </button>
         )}
         <button className="btn primary block lg" disabled={hechas === 0} onClick={async () => {

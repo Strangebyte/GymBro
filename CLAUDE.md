@@ -20,7 +20,7 @@ npm run seed         # regenera src/seed.json, src/seed-historial.json y data/*.
 npm run test:e2e     # requiere dist/ y: pip install playwright && playwright install chromium
 ```
 
-Antes de dar algo por terminado: `npm run build && npm run test:e2e`. Las 204 verificaciones tienen que pasar
+Antes de dar algo por terminado: `npm run build && npm run test:e2e`. Las 212 verificaciones tienen que pasar
 y no puede haber errores de consola. Si cambiás un flujo, actualizá `tests/e2e.py` en el mismo cambio.
 
 ## Cómo trabajar
@@ -93,9 +93,13 @@ docs/          Decisiones, formato de plan, deploy, fuentes, histórico
   (máximo 10) y se puede quitar cualquiera; `tramos` sin definir = sin cargar todavía.
   Progreso y "series por grupo" cuentan solo la serie principal (reps/peso_g): así una serie con técnica se compara con
   una normal y no infla el volumen.
-- **El plan y el registro son tablas separadas.** Nada de lo que pasa en una sesión modifica el plan, con una
-  sola excepción explícita: la casilla "Actualizar el plan con los pesos y reps de hoy" al cerrar (desmarcada
-  por defecto), que solo toca peso/reps/segundos de series que coinciden por ejercicio, bloque, orden y serie.
+- **El plan y el registro son tablas separadas.** Nada de lo que pasa en una sesión modifica el plan, salvo dos
+  acciones explícitas: la casilla "Actualizar el plan con los pesos y reps de hoy" al cerrar (desmarcada por defecto),
+  y corregirla después desde la sesión guardada ("Actualizó el plan: Sí / No", `planDeSesion` y `cambiarPlan` en
+  actions.ts). Las dos solo tocan peso/reps/segundos de series que coinciden por ejercicio, bloque, orden y serie, y
+  nunca la rotación. Corregir después: solo en la última sesión completada de ese día, con una vista previa de lo que
+  cambia. Deshacer vuelve a lo que el plan prescribía al empezar (la copia `plan` de cada serie) y no toca los números
+  que se cambiaron a mano en el editor después.
 - **Prescripción serie por serie.** No colapsar a "3×8": las series ascendentes son normales.
 - **RIR y RPE son excluyentes** en una misma serie. RIR 0 = fallo; RPE 10 = fallo. El RPE es lo que la app del entrenador
   mostraba como "nivel de intensidad".

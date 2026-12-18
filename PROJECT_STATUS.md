@@ -1,10 +1,10 @@
 # Estado del proyecto
 
-**Última actualización:** 06-12-2026 · **Versión:** 1.0.0
+**Última actualización:** 18-12-2026 · **Versión:** 1.0.0
 
 ## Dónde está
 
-- La app está completa y funcionando en las pruebas automáticas (204 de 204, sin errores de consola).
+- La app está completa y funcionando en las pruebas automáticas (212 de 212, sin errores de consola).
 - **Publicada en GitHub Pages:** https://<usuario>.github.io/GymBro/ (repositorio público
   `<usuario>/GymBro`). Cada push a `main` la vuelve a publicar sola. Verificado el 14-11-2026 en
   Chromium: abre sin errores, registra el service worker. Desde el 16-11-2026 arranca solo con el catálogo: sin planes ni sesiones.
@@ -17,7 +17,8 @@
 
 ## Próximo paso
 
-Probar en el teléfono lo último que se agregó y solo se verificó en el simulador: el aviso al salir sin guardar
+Probar en el teléfono lo último que se agregó y solo se verificó en el simulador: corregir "Actualizó el plan"
+desde una sesión guardada (en especial deshacer la sesión real en la que se marcó sin querer), el aviso al salir sin guardar
 (sobre todo con el botón atrás del teléfono en las hojas de peso y medidas), las notas por ejercicio en la sesión,
 botón atrás con hojas y diálogos abiertos, editar una sesión, cargar una sesión pasada y el recordatorio de copia.
 Sigue sin probar: video y scroll táctil con una hoja abierta.
@@ -100,6 +101,7 @@ Sigue sin probar: video y scroll táctil con una hoja abierta.
 | Fecha | Qué se hizo |
 |---|---|
 | 10-11-2026 | Diseño (`docs/historico/`), catálogo de 96 ejercicios, primera versión solo de registro |
+| 18-12-2026 | "Actualizar el plan" se corrige después desde la sesión guardada: actualizar o deshacer, con vista previa |
 | 06-12-2026 | Aviso al salir sin guardar en todos los formularios y hojas; "Terminar sesión" recuerda lo cargado; notas propias por ejercicio que aparecen cada vez que toca |
 | 02-12-2026 | Recordatorio de copia cada 3 meses; al importar, "Crear nuevo" confirma y pliega el ejercicio; el pedido para la IA la deja elegir los ejercicios |
 | 27-11-2026 | Editar una sesión guardada: bloques colapsados, como al entrenar |

@@ -2,6 +2,18 @@
 
 Registro de qué se decidió y por qué. Lo más nuevo, arriba.
 
+## 18-12-2026 — Corregir después "Actualizar el plan"
+
+| Decisión | Razón |
+|---|---|
+| En la sesión guardada, "Actualizó el plan: Sí / No" se puede cambiar: actualizar el plan con esa sesión o deshacerlo | Pedido del dueño: marcar la casilla sin querer, u olvidarse de marcarla, no tenía arreglo |
+| Antes de cambiar el plan se muestra qué números cambian, serie por serie | Es un cambio sobre el plan hecho días después: tiene que verse qué pisa antes de confirmarlo |
+| Solo en la última sesión completada de ese día del plan | Es el caso real (se da cuenta al rato o en la sesión siguiente) y así nunca pisa lo que dejó una sesión más nueva |
+| Deshacer vuelve a lo que el plan prescribía al empezar la sesión | Cada serie ya guardaba esa copia (`plan`), así que funciona también con sesiones guardadas antes de este cambio |
+| Deshacer no toca los números que se cambiaron a mano en el editor después de la sesión | Si no, perdería un cambio hecho a propósito. Actualizar sí los pisa, y la vista previa lo muestra |
+| La casilla al terminar sigue desmarcada por defecto | Que un mal día no cambie el plan sin querer. Con la corrección después, olvidarse ya no es un problema |
+| La rotación de días no cambia al corregir | Corregir el plan no es hacer otra sesión |
+
 ## 06-12-2026 — Aviso al salir sin guardar y notas por ejercicio
 
 | Decisión | Razón |

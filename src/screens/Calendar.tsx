@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, setSettings, type Activity, type Settings } from '../db'
-import { alinearArriba, Chips, Desplegable, Escala10, Picker, sinGuardia, Stepper, TopBar, useDialogos, useGuardarAlSalir, useNav } from '../ui'
-import { agruparPorDia, duracionSesion, plural, fechaDe, fmtFechaLarga, hoyISO, isoDe, MESES, resumenSets, setValido } from '../lib'
-import { agregarEjercicio, descartarSesion, iniciarSesion, sesionEnCurso } from '../actions'
+import { db, setSettings, type Activity, type Exercise, type Settings } from '../db'
+import { alinearArriba, Chips, Desplegable, Escala10, Picker, Sheet, sinGuardia, Stepper, TopBar, useDialogos, useGuardarAlSalir, useNav } from '../ui'
+import { agruparPorDia, duracionSesion, plural, fechaDe, fmtFechaLarga, fmtPeso, hoyISO, isoDe, MESES, resumenSets, setValido } from '../lib'
+import { agregarEjercicio, cambiarPlan, descartarSesion, iniciarSesion, planDeSesion, sesionEnCurso, type CambioPlan, type PlanDeSesion } from '../actions'
 import { ElegirDia, PREGUNTAS } from './Today'
 import { armarItems, EncabezadoBloque, Tarjeta } from './Session'
 
@@ -169,6 +169,8 @@ export function SessionDetailScreen({ id }: { id: number }) {
   const [editando, setEditando] = useState(false)
   const [picker, setPicker] = useState<number | null>(null)
   const [abierto, setAbierto] = useState<number | null>(null)   // al editar, como en la sesión: un bloque abierto por vez
+  const planSes = useLiveQuery(() => planDeSesion(id), [id])     // corregir después "Actualizar el plan"
+  const [corregir, setCorregir] = useState<'aplicar' | 'deshacer' | null>(null)
   if (!sesion || !sets || !ejercicios) return <><TopBar titulo="Sesión" atras /><div className="main sin-tabs"><div className="empty">Cargando…</div></div></>
 
   if (editando) {
@@ -248,6 +250,16 @@ export function SessionDetailScreen({ id }: { id: number }) {
           </div>
         )}
         {sesion.notas && <div className="card tight small">{sesion.notas}</div>}
+        {planSes && (
+          <div className="card tight row" data-seccion="plan-sesion">
+            <div className="grow">
+              <div className="small bold">Actualizó el plan</div>
+              <div className="xsmall muted">{planSes.estado === 'si' ? `«${planSes.dia.nombre}» tiene los pesos y reps de esta sesión.` : `«${planSes.dia.nombre}» sigue como estaba.`}</div>
+            </div>
+            <Chips sm opciones={[{ v: 'si' as const, t: 'Sí' }, { v: 'no' as const, t: 'No' }]} valor={planSes.estado}
+              onPick={(v) => { if (v !== planSes.estado) setCorregir(v === 'si' ? 'aplicar' : 'deshacer') }} />
+          </div>
+        )}
         {bloques.map((b) => (
           <div key={b}>
             <h2>Bloque {b}</h2>
@@ -273,6 +285,54 @@ export function SessionDetailScreen({ id }: { id: number }) {
           }
         }}>Borrar sesión</button>
       </div>
+      {corregir && planSes && <CorregirPlan plan={planSes} modo={corregir} mapa={mapa} onCerrar={() => setCorregir(null)} />}
     </>
+  )
+}
+
+/** Antes de actualizar el plan con una sesión guardada (o de deshacerlo), muestra qué números cambian. */
+function CorregirPlan({ plan, modo, mapa, onCerrar }: { plan: PlanDeSesion; modo: 'aplicar' | 'deshacer'; mapa: Map<number, Exercise>; onCerrar: () => void }) {
+  const { avisar } = useDialogos()
+  const [ocupado, setOcupado] = useState(false)
+  const cambios = modo === 'aplicar' ? plan.aplicar : plan.deshacer
+  // Una línea por serie, agrupadas por ejercicio en el orden del día.
+  const porEj = new Map<string, { nombre: string; series: Map<number, CambioPlan[]> }>()
+  for (const c of cambios) {
+    const k = `${c.bloque}-${c.orden}`
+    const g = porEj.get(k) ?? { nombre: mapa.get(c.exercise_id)?.nombre ?? 'Ejercicio borrado', series: new Map<number, CambioPlan[]>() }
+    g.series.set(c.serie, [...(g.series.get(c.serie) ?? []), c])
+    porEj.set(k, g)
+  }
+  const txt = (c: CambioPlan): string => {
+    if (c.campo === 'peso_g') {
+      const ex = mapa.get(c.exercise_id)
+      const f = (v: number | null) => fmtPeso(v, ex?.lastre, ex?.dos_pesas) || 'sin peso'
+      return `${f(c.antes)} → ${f(c.despues)}`
+    }
+    return `${c.antes ?? '—'} → ${c.despues ?? '—'} ${c.campo === 'reps' ? 'reps' : 's'}`
+  }
+  const hacer = async () => {
+    setOcupado(true)
+    await cambiarPlan(plan.dia.id!, cambios)
+    onCerrar()
+    avisar(modo === 'aplicar' ? 'Plan actualizado.' : 'Listo: el plan volvió a como estaba.')
+  }
+  return (
+    <Sheet titulo={modo === 'aplicar' ? 'Actualizar el plan' : 'Deshacer la actualización'} onCerrar={onCerrar}>
+      <div className="small muted">{modo === 'aplicar' ? `Estos números de «${plan.dia.nombre}» pasan a ser los de esta sesión:` : `Estos números de «${plan.dia.nombre}» vuelven a como estaban antes de esta sesión:`}</div>
+      <div className="list" style={{ marginTop: 10 }}>
+        {[...porEj].map(([k, g]) => (
+          <div key={k} className="item" style={{ display: 'block' }}>
+            <div className="bold small">{g.nombre}</div>
+            {[...g.series].map(([n, cs]) => <div key={n} className="xsmall mono" style={{ marginTop: 2 }}>Serie {n}: {cs.map(txt).join(' · ')}</div>)}
+          </div>
+        ))}
+      </div>
+      {modo === 'deshacer' && plan.aMano > 0 && (
+        <div className="xsmall muted" style={{ marginTop: 8 }}>{plural(plan.aMano, 'serie que cambiaste a mano en el plan después no se toca', 'series que cambiaste a mano en el plan después no se tocan')}.</div>
+      )}
+      <div className="xsmall muted" style={{ marginTop: 8 }}>Solo cambian estos números. La rotación de días sigue igual.</div>
+      <button className="btn primary block" style={{ marginTop: 12 }} disabled={ocupado} onClick={() => void hacer()}>{modo === 'aplicar' ? 'Actualizar el plan' : 'Deshacer'}</button>
+    </Sheet>
   )
 }
